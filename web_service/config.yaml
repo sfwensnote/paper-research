@@ -1,0 +1,23 @@
+# 教育概念研究可视化 Web 服务配置文件
+
+# Flask 服务器配置
+server:
+  host: "0.0.0.0"      # 监听地址，0.0.0.0 表示接受所有网卡的连接
+  port: 15000          # 服务端口
+  debug: true          # 是否启用调试模式
+
+# 路径配置
+paths:
+  # 研究输出目录（相对于 web_service 目录的父目录）
+  # 默认为 ../education_research/research_output
+  research_output_dir: "../education_research/research_output"
+
+  # 也可以使用绝对路径，例如：
+  # research_output_dir: "/home/huhanglei/workspace/标识性概念/PaperResearch/education_research/research_output"
+
+# Markdown 渲染配置
+markdown:
+  extensions:
+    - tables          # 表格支持
+    - fenced_code     # 围栏代码块支持
+    - codehilite      # 代码高亮支持

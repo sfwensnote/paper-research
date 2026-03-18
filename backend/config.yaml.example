@@ -1,0 +1,55 @@
+# Backend Service Configuration
+# Copy this file to config.yaml and fill in your actual credentials
+
+# MySQL Database Configuration
+database:
+  host: localhost
+  port: 3306
+  user: root
+  password: your_database_password_here
+  database: education_research
+  charset: utf8mb4
+  pool_size: 10
+  max_overflow: 20
+
+# Elasticsearch Configuration
+elasticsearch:
+  host: 127.0.0.1
+  port: 9200
+  user: elastic
+  password: your_elasticsearch_password_here
+  use_ssl: true
+  verify_certs: false
+  index_papers: papers
+  index_policies: policies
+
+# API Configuration
+api:
+  host: 0.0.0.0
+  port: 18000
+  debug: false
+  reload: false
+
+# Research Configuration
+research:
+  # 研究参数
+  max_iterations: 35
+  output_dir: ./research_output
+  research_version: v2.0
+
+  # API配置
+  api_key: your_api_key_here
+  api_base: http://your-api-server:port/v1
+  model_name: gpt-5
+
+  # 超时和重试配置
+  api_timeout: 300.0
+  tool_timeout: 180.0
+  max_retries: 5
+  retry_wait_min: 1
+  retry_wait_max: 10
+
+# Logging Configuration
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

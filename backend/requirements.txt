@@ -1,0 +1,30 @@
+# Backend服务依赖
+
+# FastAPI框架
+fastapi
+fastapi_cdn_host
+uvicorn[standard]
+pydantic
+
+# 数据库
+PyMySQL
+cryptography
+
+# 配置文件
+PyYAML
+
+# OpenAI SDK
+openai
+
+# 重试机制
+tenacity
+
+# HTTP请求（工具可能需要）
+requests
+httpx
+
+# 其他依赖
+python-multipart
+
+qwen-agent[gui,rag,code_interpreter,mcp]
+elasticsearch==8.15.0

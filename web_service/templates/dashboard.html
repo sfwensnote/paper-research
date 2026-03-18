@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>研究工作台</title>
+  <style>
+    :root {
+      --bg: #f3f5f7;
+      --panel: #ffffff;
+      --ink: #0f1720;
+      --muted: #5d6977;
+      --line: #d9e0e7;
+      --brand: #0f766e;
+      --brand-soft: #dff6f3;
+      --accent: #f59e0b;
+      --ok: #10b981;
+      --err: #ef4444;
+      --pending: #64748b;
+      --mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+      --sans: "IBM Plex Sans", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #dff6f3 0%, var(--bg) 48%);
+      color: var(--ink);
+    }
+
+    .shell {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .topbar {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .top-meta {
+      display: flex;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--err); }
+    .dot.pending { background: var(--pending); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      min-height: 78vh;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .panel-hd {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-bd {
+      padding: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 11px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .field input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-soft { background: var(--brand-soft); color: #0b5f58; }
+
+    .task-list { display: grid; gap: 8px; max-height: 52vh; overflow: auto; }
+
+    .task {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      background: #fff;
+      transition: border-color .15s, transform .15s;
+    }
+
+    .task:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .task.active { border-color: var(--brand); background: #f6fffd; }
+
+    .task .name { font-weight: 700; margin-bottom: 5px; }
+    .task .meta { color: var(--muted); font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .badge {
+      font-size: 11px;
+      border-radius: 999px;
+      padding: 2px 8px;
+      color: #fff;
+      display: inline-block;
+    }
+
+    .s-pending { background: var(--pending); }
+    .s-processing { background: var(--accent); }
+    .s-completed { background: var(--ok); }
+    .s-failed { background: var(--err); }
+
+    .main {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fff;
+    }
+
+    .metric .k { font-size: 12px; color: var(--muted); }
+    .metric .v { font-size: 18px; font-weight: 800; margin-top: 4px; }
+
+    .progress {
+      background: #edf2f7;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+    }
+
+    .progress > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #14b8a6, #0f766e);
+      transition: width .2s;
+    }
+
+    .detail-wrap {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      background: #fafcfd;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      background: transparent;
+      color: #355061;
+      border: 1px solid var(--line);
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+    }
+
+    .tab.active { border-color: var(--brand); color: var(--brand); font-weight: 800; }
+
+    .tab-pane { display: none; height: 100%; overflow: auto; padding: 12px; }
+    .tab-pane.active { display: block; }
+
+    .event {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .event-hd {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #f9fbfc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .event-bd { padding: 10px; }
+
+    .json-box, .text-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f7fafc;
+      padding: 9px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .md-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 10px 12px;
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    .md-box h1, .md-box h2, .md-box h3, .md-box h4 {
+      color: #114b5f;
+      margin: 0.7em 0 0.4em;
+    }
+
+    .md-box p { margin: 0.45em 0; }
+    .md-box ul, .md-box ol { margin: 0.4em 0 0.6em 1.2em; }
+    .md-box pre {
+      background: #0f1720;
+      color: #e5eef7;
+      border-radius: 8px;
+      padding: 10px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .md-box code {
+      background: #eef3f7;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    details { margin-top: 8px; }
+    summary { cursor: pointer; color: #0b5f58; font-size: 13px; }
+
+    .report-md {
+      line-height: 1.75;
+      font-size: 14px;
+    }
+
+    .report-md h1, .report-md h2, .report-md h3 { color: #114b5f; }
+
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .task-list { max-height: 34vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="title">教育研究工作台</div>
+      <div class="top-meta">
+        <span><span id="backend-dot" class="dot pending"></span>后端: <b id="backend-text">检测中</b></span>
+        <span><span id="es-dot" class="dot pending"></span>ES: <b id="es-text">检测中</b></span>
+        <span id="clock"></span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="panel">
+        <div class="panel-hd">发起研究</div>
+        <div class="panel-bd">
+          <div class="form-grid">
+            <div class="field">
+              <label>研究概念</label>
+              <input id="concept-input" placeholder="例如：教育家精神" />
+            </div>
+            <div class="field">
+              <label>用户ID</label>
+              <input id="user-input" value="user001" />
+            </div>
+            <div class="btn-row">
+              <button class="btn-primary" id="submit-btn" onclick="submitResearch()">开始研究</button>
+              <button class="btn-soft" onclick="loadTasks()">刷新任务</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-hd">研究任务列表</div>
+        <div class="panel-bd">
+          <div id="task-list" class="task-list"></div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <section class="panel">
+          <div class="panel-bd" style="display:grid; gap:10px;">
+            <div style="font-size:14px; color:var(--muted);" id="current-title">当前任务：未选择</div>
+            <div class="progress"><div id="progress-fill"></div></div>
+            <div class="summary">
+              <div class="metric"><div class="k">状态</div><div class="v" id="m-status">-</div></div>
+              <div class="metric"><div class="k">工具调用</div><div class="v" id="m-tools">0</div></div>
+              <div class="metric"><div class="k">迭代轮次</div><div class="v" id="m-iters">0</div></div>
+              <div class="metric"><div class="k">耗时</div><div class="v" id="m-time">0s</div></div>
+              <div class="metric"><div class="k">缓存命中</div><div class="v" id="m-cache">-</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="detail-wrap">
+          <div class="tabs">
+            <button class="tab active" data-tab="trace" onclick="switchTab('trace')">过程日志</button>
+            <button class="tab" data-tab="report" onclick="switchTab('report')">最终报告</button>
+            <button class="tab" data-tab="raw" onclick="switchTab('raw')">原始JSON</button>
+          </div>
+
+          <div id="tab-trace" class="tab-pane active"></div>
+          <div id="tab-report" class="tab-pane"><div id="report-box" class="report-md"></div></div>
+          <div id="tab-raw" class="tab-pane"><pre id="raw-box" class="json-box"></pre></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/marked.min.js"></script>
+  <script>
+    const API = {
+      health: '/api/system_health',
+      list: '/api/research_list',
+      submit: '/api/research_submit',
+      status: (id) => `/api/research_status/${id}`,
+    };
+
+    const state = {
+      currentSessionId: null,
+      poller: null,
+      lastStatus: null,
+    };
+
+    function tickClock() {
+      document.getElementById('clock').textContent = new Date().toLocaleString('zh-CN');
+    }
+    setInterval(tickClock, 1000);
+    tickClock();
+
+    async function checkHealth() {
+      const backendDot = document.getElementById('backend-dot');
+      const backendText = document.getElementById('backend-text');
+      const esDot = document.getElementById('es-dot');
+      const esText = document.getElementById('es-text');
+
+      try {
+        const res = await fetch(API.health);
+        const data = await res.json();
+
+        if (res.ok && data.backend === 'ok') {
+          backendDot.className = 'dot ok';
+          backendText.textContent = '正常';
+        } else {
+          backendDot.className = 'dot err';
+          backendText.textContent = '异常';
+        }
+
+        if (data.es && data.es.connected) {
+          esDot.className = 'dot ok';
+          esText.textContent = `已连接 (papers:${data.es.papers_count ?? '-'} / policies:${data.es.policies_count ?? '-'})`;
+        } else {
+          esDot.className = 'dot err';
+          esText.textContent = data.es?.error ? `未连接 (${data.es.error})` : '未连接';
+        }
+      } catch (_) {
+        backendDot.className = 'dot err';
+        backendText.textContent = '未连接';
+        esDot.className = 'dot err';
+        esText.textContent = '未连接';
+      }
+    }
+
+    async function submitResearch() {
+      const concept = document.getElementById('concept-input').value.trim();
+      const userId = document.getElementById('user-input').value.trim() || 'anonymous';
+      if (!concept) {
+        alert('请输入研究概念');
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.textContent = '提交中...';
+
+      try {
+        const res = await fetch(API.submit, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ concept, user_id: userId }),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.session_id) {
+          alert(data.detail || '提交失败');
+          return;
+        }
+
+        state.currentSessionId = data.session_id;
+        await loadTasks();
+        await selectTask(data.session_id);
+      } catch (e) {
+        alert(`提交失败: ${e.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '开始研究';
+      }
+    }
+
+    function statusClass(status) {
+      if (!status) return 's-pending';
+      if (status === 'completed') return 's-completed';
+      if (status === 'failed') return 's-failed';
+      if (status === 'processing') return 's-processing';
+      return 's-pending';
+    }
+
+    async function loadTasks() {
+      try {
+        const res = await fetch(API.list);
+        const tasks = await res.json();
+        const list = document.getElementById('task-list');
+
+        if (!Array.isArray(tasks) || tasks.length === 0) {
+          list.innerHTML = '<div style="color:var(--muted);font-size:13px;">暂无任务</div>';
+          return;
+        }
+
+        list.innerHTML = tasks.map(t => `
+          <div class="task ${t.id === state.currentSessionId ? 'active' : ''}" onclick="selectTask('${t.id}')">
+            <div class="name">${escapeHtml(t.concept || '未命名')}</div>
+            <div class="meta">
+              <span class="badge ${statusClass(t.status)}">${t.status || 'unknown'}</span>
+              <span>${t.formatted_timestamp || ''}</span>
+              <span>工具 ${t.total_tool_calls || 0}</span>
+            </div>
+          </div>
+        `).join('');
+
+        if (!state.currentSessionId && tasks[0]) {
+          state.currentSessionId = tasks[0].id;
+          await selectTask(state.currentSessionId);
+        }
+      } catch (e) {
+        document.getElementById('task-list').innerHTML = `<div style="color:var(--err);font-size:13px;">加载失败: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    async function selectTask(sessionId) {
+      state.currentSessionId = sessionId;
+      document.querySelectorAll('.task').forEach(el => el.classList.remove('active'));
+      const picked = [...document.querySelectorAll('.task')].find(el => el.getAttribute('onclick')?.includes(sessionId));
+      if (picked) picked.classList.add('active');
+
+      await fetchAndRenderStatus();
+      startPollingIfNeeded();
+    }
+
+    async function fetchAndRenderStatus() {
+      if (!state.currentSessionId) return;
+      const userId = document.getElementById('user-input').value.trim() || 'anonymous';
+
+      const res = await fetch(`${API.status(state.currentSessionId)}?user_id=${encodeURIComponent(userId)}&include_trace=true`);
+      const data = await res.json();
+      state.lastStatus = data;
+      renderStatus(data);
+    }
+
+    function startPollingIfNeeded() {
+      if (state.poller) {
+        clearInterval(state.poller);
+        state.poller = null;
+      }
+      const st = state.lastStatus?.status;
+      if (st === 'processing' || st === 'pending') {
+        state.poller = setInterval(async () => {
+          try {
+            await fetchAndRenderStatus();
+            const ns = state.lastStatus?.status;
+            if (ns === 'completed' || ns === 'failed') {
+              clearInterval(state.poller);
+              state.poller = null;
+              await loadTasks();
+            }
+          } catch (_) {}
+        }, 2500);
+      }
+    }
+
+    function renderStatus(data) {
+      const report = data.report || {};
+      const toolCalls = report.tool_calls || [];
+      const conversation = report.conversation || [];
+
+      const iters = Math.max(...conversation.map(x => Number(x.iteration) || 0), 0);
+      const elapsed = report.metadata?.elapsed_time || 0;
+
+      document.getElementById('current-title').textContent = `当前任务：${data.concept || '-'} (${data.session_id || '-'})`;
+      document.getElementById('m-status').textContent = data.status || '-';
+      document.getElementById('m-tools').textContent = String(toolCalls.length);
+      document.getElementById('m-iters').textContent = String(iters);
+      document.getElementById('m-time').textContent = `${Number(elapsed).toFixed(1)}s`;
+      document.getElementById('m-cache').textContent = data.cache_hit ? '是' : '否';
+
+      const progressPct = data.status === 'completed' ? 100 : Math.min(toolCalls.length * 8, 95);
+      document.getElementById('progress-fill').style.width = `${progressPct}%`;
+
+      renderTrace(conversation);
+      renderReport(report.final_report || '');
+      document.getElementById('raw-box').textContent = prettyJson(data);
+    }
+
+    function renderTrace(conversation) {
+      const box = document.getElementById('tab-trace');
+      if (!conversation.length) {
+        box.innerHTML = '<div style="color:var(--muted);">暂无过程数据（任务刚开始时是正常的）</div>';
+        return;
+      }
+
+      box.innerHTML = conversation.map((msg, idx) => {
+        const role = msg.role || 'unknown';
+        const label = role === 'assistant' ? 'AI' : role === 'tool' ? 'TOOL' : role.toUpperCase();
+        const title = role === 'tool' ? (msg.tool_name || 'tool') : `迭代 ${msg.iteration || '-'}`;
+        const time = formatTs(msg.timestamp);
+        const content = (msg.content || '').toString();
+        const contentHtml = content
+          ? (role === 'tool'
+              ? `<div class="text-box">${escapeHtml(content)}</div>`
+              : `<div class="md-box">${mdToHtml(content)}</div>`)
+          : '<div style="color:var(--muted);font-size:13px;">(空内容)</div>';
+
+        const toolsHtml = (msg.tool_calls || []).map(t => `
+          <details>
+            <summary>工具调用: ${escapeHtml(t.name || 'unknown')}</summary>
+            <pre class="json-box">${escapeHtml(prettyJson(t.arguments))}</pre>
+          </details>
+        `).join('');
+
+        const argsHtml = msg.arguments ? `
+          <details>
+            <summary>参数 JSON</summary>
+            <pre class="json-box">${escapeHtml(prettyJson(msg.arguments))}</pre>
+          </details>
+        ` : '';
+
+        return `
+          <div class="event">
+            <div class="event-hd">
+              <div><b>[${label}]</b> ${escapeHtml(title)}</div>
+              <div style="color:var(--muted);font-size:12px;">#${idx + 1} ${time}</div>
+            </div>
+            <div class="event-bd">
+              ${contentHtml}
+              ${toolsHtml}
+              ${argsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderReport(md) {
+      const box = document.getElementById('report-box');
+      if (!md) {
+        box.innerHTML = '<div style="color:var(--muted);">暂无最终报告</div>';
+        return;
+      }
+      box.innerHTML = mdToHtml(md);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelector(`.tab[data-tab="${name}"]`)?.classList.add('active');
+      document.getElementById(`tab-${name}`)?.classList.add('active');
+    }
+
+    function prettyJson(input) {
+      try {
+        if (typeof input === 'string') {
+          try {
+            const obj = JSON.parse(input);
+            return JSON.stringify(obj, null, 2);
+          } catch (_) {
+            return input;
+          }
+        }
+        return JSON.stringify(input, null, 2);
+      } catch (_) {
+        return String(input);
+      }
+    }
+
+    function formatTs(ts) {
+      if (!ts) return '';
+      const n = Number(ts);
+      if (!Number.isFinite(n)) return '';
+      const ms = n < 1e12 ? n * 1000 : n;
+      return new Date(ms).toLocaleTimeString('zh-CN', { hour12: false });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function mdToHtml(text) {
+      if (!text) return '';
+      if (window.marked && typeof window.marked.parse === 'function') {
+        return window.marked.parse(text);
+      }
+      return escapeHtml(text).replace(/\n/g, '<br>');
+    }
+
+    window.onload = async () => {
+      await checkHealth();
+      await loadTasks();
+      setInterval(checkHealth, 10000);
+      setInterval(loadTasks, 20000);
+    };
+  </script>
+</body>
+</html>
